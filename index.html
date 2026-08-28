@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Générateur UTM — traçage des campagnes GA4</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#E9ECF1;
+  --panel:#FFFFFF;
+  --ink:#111823;
+  --ink-2:#3E4855;
+  --muted:#6B7684;
+  --line:#D5DAE2;
+  --line-soft:#E5E9EF;
+
+  --h-source:#2F6FED;
+  --h-medium:#0E9488;
+  --h-campaign:#7B4BD1;
+  --h-id:#64748B;
+  --h-term:#C2410C;
+  --h-content:#BE185D;
+
+  --err:#C0304A;
+  --warn:#B45309;
+  --ok:#0E7C70;
+
+  --mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --sans:"IBM Plex Sans",-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+
+  --r:4px;
+  --sp:16px;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:var(--paper);
+  color:var(--ink);
+  font-family:var(--sans);
+  font-size:15px;
+  line-height:1.5;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:1220px;margin:0 auto;padding:28px 20px 72px}
+
+/* ---------- micro-typo ---------- */
+.eyebrow{
+  font-family:var(--mono);font-size:11px;font-weight:500;
+  letter-spacing:.14em;text-transform:uppercase;color:var(--muted);
+}
+.mono{font-family:var(--mono)}
+
+/* ---------- header ---------- */
+.head{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-end;justify-content:space-between;margin-bottom:22px}
+.head h1{
+  font-size:30px;line-height:1.15;font-weight:600;letter-spacing:-.02em;margin:6px 0 6px;
+}
+.head p{margin:0;color:var(--muted);max-width:52ch;font-size:14px}
+.tabs{display:flex;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:3px}
+.tab{
+  appearance:none;border:0;background:transparent;cursor:pointer;
+  font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--muted);padding:8px 14px;border-radius:2px;
+}
+.tab[aria-selected="true"]{background:var(--ink);color:#fff}
+.tab:focus-visible{outline:2px solid var(--h-source);outline-offset:2px}
+
+/* ---------- grid ---------- */
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:18px;align-items:start}
+@media (max-width:940px){.cols{grid-template-columns:1fr}}
+
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r)}
+.card + .card{margin-top:18px}
+.card-hd{
+  display:flex;align-items:baseline;justify-content:space-between;gap:12px;
+  padding:14px 18px;border-bottom:1px solid var(--line-soft);
+}
+.card-bd{padding:18px}
+
+/* ---------- form ---------- */
+.field{padding-left:13px;border-left:3px solid var(--c,var(--line));margin-bottom:15px}
+.field:last-child{margin-bottom:0}
+.field-lb{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.field-lb label{font-weight:600;font-size:14px}
+.field-lb .key{font-family:var(--mono);font-size:11.5px;color:var(--c,var(--muted))}
+.field-lb .req{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--err)}
+.field-hint{margin:2px 0 7px;font-size:12.5px;color:var(--muted)}
+input[type=text],input[type=url],textarea,select{
+  width:100%;font-family:var(--mono);font-size:13.5px;color:var(--ink);
+  background:#FBFCFD;border:1px solid var(--line);border-radius:2px;padding:9px 10px;
+}
+textarea{line-height:1.7;resize:vertical}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--c,var(--h-source));outline-offset:-1px;background:#fff}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:560px){.row2{grid-template-columns:1fr}}
+
+/* presets */
+.presets{margin-bottom:4px}
+.pgrp{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:11px}
+.pgrp-l{
+  flex:0 0 100%;font-family:var(--mono);font-size:9.5px;letter-spacing:.13em;
+  text-transform:uppercase;color:var(--muted);margin-bottom:-1px;
+}
+.chip{
+  appearance:none;cursor:pointer;background:#F4F6F9;border:1px solid var(--line);
+  border-radius:100px;padding:5px 11px;font-family:var(--mono);font-size:11.5px;color:var(--ink-2);
+}
+.chip:hover{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chip:focus-visible{outline:2px solid var(--h-source);outline-offset:2px}
+
+/* switches */
+.opts{margin-top:16px;padding-top:14px;border-top:1px dashed var(--line)}
+.opt{display:flex;gap:9px;align-items:flex-start;margin-top:9px;font-size:13px;color:var(--ink-2)}
+.opt input{margin:3px 0 0;accent-color:var(--h-medium)}
+.opt code{font-family:var(--mono);font-size:12px;background:#F1F4F8;padding:1px 4px;border-radius:2px}
+
+/* ---------- anatomy (signature) ---------- */
+.anat{display:flex;flex-wrap:wrap;align-items:stretch;gap:0;font-family:var(--mono)}
+.seg{
+  position:relative;background:#F7F9FB;border:1px solid var(--line-soft);
+  border-top:2px solid var(--c,var(--line));padding:6px 9px 7px;min-width:0;margin:0 0 6px;
+  animation:pop .16s ease-out;
+}
+@keyframes pop{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+.seg .k{display:block;font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--c,var(--muted));white-space:nowrap}
+.seg .v{display:block;font-size:13px;color:var(--ink);word-break:break-all}
+.seg--base{background:#fff;border-top-color:var(--ink)}
+.seg--base .k{color:var(--muted)}
+.glue{display:flex;align-items:center;padding:0 5px;margin-bottom:6px;color:var(--muted);font-size:14px}
+.anat-empty{color:var(--muted);font-size:13.5px;font-family:var(--sans)}
+
+.out{margin-top:14px}
+.out-url{
+  font-family:var(--mono);font-size:13px;line-height:1.65;word-break:break-all;
+  background:var(--ink);color:#E8EDF4;padding:13px 14px;border-radius:2px;min-height:44px;
+}
+.out-url .q{color:#7F8CA0}
+.out-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.btn{
+  appearance:none;cursor:pointer;border:1px solid var(--ink);background:var(--ink);color:#fff;
+  font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;
+  padding:10px 16px;border-radius:2px;
+}
+.btn:hover{background:#000}
+.btn--ghost{background:transparent;color:var(--ink)}
+.btn--ghost:hover{background:#F1F4F8;color:var(--ink)}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn:focus-visible{outline:2px solid var(--h-source);outline-offset:2px}
+.count{font-family:var(--mono);font-size:11.5px;color:var(--muted);margin-left:auto}
+
+/* ---------- diagnostics ---------- */
+.chan{display:flex;gap:12px;align-items:center;padding:13px 14px;background:#F7F9FB;border:1px solid var(--line-soft);border-radius:2px}
+.chan-v{font-family:var(--mono);font-size:16px;font-weight:600}
+.chan-l{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.chan[data-unassigned="1"] .chan-v{color:var(--err)}
+
+.checks{list-style:none;margin:14px 0 0;padding:0}
+.checks li{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--line-soft);font-size:13.5px;line-height:1.45}
+.checks li:first-child{border-top:0}
+.checks .ic{font-family:var(--mono);font-size:11px;font-weight:600;flex:0 0 auto;width:auto;padding-top:2px}
+.lv-err .ic{color:var(--err)}
+.lv-warn .ic{color:var(--warn)}
+.lv-info .ic{color:var(--h-source)}
+.lv-ok .ic{color:var(--ok)}
+.checks b{font-weight:600}
+.checks .fix{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+
+/* ---------- table ---------- */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{
+  text-align:left;font-family:var(--mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--muted);font-weight:500;padding:0 12px 8px 0;border-bottom:1px solid var(--line);white-space:nowrap;
+}
+td{padding:10px 12px 10px 0;border-bottom:1px solid var(--line-soft);vertical-align:top}
+td.u{font-family:var(--mono);font-size:12px;word-break:break-all;max-width:460px}
+td.nw{white-space:nowrap;font-family:var(--mono);font-size:12px}
+.mini{
+  appearance:none;cursor:pointer;background:transparent;border:1px solid var(--line);border-radius:2px;
+  font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);padding:5px 8px;
+}
+.mini:hover{background:var(--ink);color:#fff;border-color:var(--ink)}
+.empty{color:var(--muted);font-size:13.5px;padding:6px 0}
+
+.note{font-size:12.5px;color:var(--muted);margin:12px 0 0}
+.note code{font-family:var(--mono);background:#F1F4F8;padding:1px 4px;border-radius:2px}
+[hidden]{display:none !important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+.toast{
+  position:fixed;left:50%;bottom:26px;transform:translateX(-50%);
+  background:var(--ink);color:#fff;font-family:var(--mono);font-size:12px;letter-spacing:.05em;
+  padding:11px 18px;border-radius:2px;opacity:0;pointer-events:none;transition:opacity .18s;z-index:50;
+}
+.toast[data-on="1"]{opacity:1}
+@media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="head">
+    <div>
+      <span class="eyebrow">Traçage des campagnes · Google Analytics 4</span>
+      <h1>Générateur de liens UTM</h1>
+      <p>Composez le lien, voyez sa structure, et sachez avant l'envoi dans quel groupe de canaux GA4 il va tomber.</p>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Mode de génération">
+      <button class="tab" id="tab-one" role="tab" aria-selected="true" aria-controls="p-one">Un lien</button>
+      <button class="tab" id="tab-lot" role="tab" aria-selected="false" aria-controls="p-lot">Par lot</button>
+    </div>
+  </header>
+
+  <!-- ============ MODE UN LIEN ============ -->
+  <div id="p-one" role="tabpanel" aria-labelledby="tab-one">
+    <div class="cols">
+
+      <!-- FORM -->
+      <section>
+        <div class="card">
+          <div class="card-hd">
+            <span class="eyebrow">Paramètres du lien</span>
+            <button class="mini" type="button" id="reset">Vider</button>
+          </div>
+          <div class="card-bd">
+
+            <div class="presets" id="presets" aria-label="Modèles de campagne"></div>
+            <p class="field-hint" style="margin-top:0">Un modèle pré-remplit la source et le canal. Vous ajustez ensuite.</p>
+
+            <div class="field" style="--c:var(--ink)">
+              <div class="field-lb">
+                <label for="f-url">Page de destination</label>
+                <span class="req">obligatoire</span>
+              </div>
+              <p class="field-hint">L'URL sur laquelle le clic arrive, sans paramètre de suivi.</p>
+              <input type="url" id="f-url" placeholder="https://www.exemple.fr/offre" autocomplete="off" spellcheck="false">
+            </div>
+
+            <div class="field" style="--c:var(--h-source)">
+              <div class="field-lb">
+                <label for="f-source">Source</label><span class="key">utm_source</span>
+                <span class="req">obligatoire</span>
+              </div>
+              <p class="field-hint">D'où vient le clic : la plateforme, le site partenaire ou la liste d'envoi.</p>
+              <input type="text" id="f-source" list="l-source" placeholder="linkedin" autocomplete="off" spellcheck="false">
+              <datalist id="l-source">
+                <option value="google"><option value="google-business-profile"><option value="bing">
+                <option value="meta"><option value="facebook"><option value="instagram"><option value="messenger">
+                <option value="{{site_source_name}}"><option value="linkedin"><option value="youtube"><option value="tiktok">
+                <option value="newsletter"><option value="brevo"><option value="mailchimp">
+                <option value="pagesjaunes"><option value="yelp"><option value="tripadvisor">
+                <option value="eventbrite"><option value="yurplan"><option value="weezevent"><option value="helloasso">
+                <option value="partenaire"><option value="salon"><option value="affiche">
+              </datalist>
+            </div>
+
+            <div class="field" style="--c:var(--h-medium)">
+              <div class="field-lb">
+                <label for="f-medium">Canal</label><span class="key">utm_medium</span>
+                <span class="req">obligatoire</span>
+              </div>
+              <p class="field-hint">C'est ce champ qui décide du classement dans les rapports d'acquisition.</p>
+              <input type="text" id="f-medium" list="l-medium" placeholder="paid-social" autocomplete="off" spellcheck="false">
+              <datalist id="l-medium">
+                <option value="email"><option value="cpc"><option value="cpm"><option value="cpv">
+                <option value="paid-social"><option value="paid-search"><option value="social"><option value="display">
+                <option value="banner"><option value="affiliate"><option value="referral"><option value="sms">
+                <option value="push"><option value="audio"><option value="organic">
+              </datalist>
+            </div>
+
+            <div class="field" style="--c:var(--h-campaign)">
+              <div class="field-lb">
+                <label for="f-campaign">Campagne</label><span class="key">utm_campaign</span>
+                <span class="req">obligatoire</span>
+              </div>
+              <p class="field-hint">Le nom de l'opération. C'est votre maille d'analyse : gardez la même sur tous les canaux d'une même campagne.</p>
+              <input type="text" id="f-campaign" placeholder="2026-t3-lancement-offre-pro" autocomplete="off" spellcheck="false">
+            </div>
+
+            <div class="row2">
+              <div class="field" style="--c:var(--h-content)">
+                <div class="field-lb">
+                  <label for="f-content">Contenu</label><span class="key">utm_content</span>
+                </div>
+                <p class="field-hint">La variante du lien : créa, bouton, position, test A/B.</p>
+                <input type="text" id="f-content" placeholder="visuel-a-bouton-haut" autocomplete="off" spellcheck="false">
+              </div>
+              <div class="field" style="--c:var(--h-term)">
+                <div class="field-lb">
+                  <label for="f-term">Mot-clé</label><span class="key">utm_term</span>
+                </div>
+                <p class="field-hint">Le mot-clé acheté, en search payant marqué manuellement.</p>
+                <input type="text" id="f-term" placeholder="logiciel+gestion+parc" autocomplete="off" spellcheck="false">
+              </div>
+            </div>
+
+            <div class="field" style="--c:var(--h-id)">
+              <div class="field-lb">
+                <label for="f-id">Identifiant de campagne</label><span class="key">utm_id</span>
+              </div>
+              <p class="field-hint">La clé de rapprochement avec vos coûts importés dans GA4. Indispensable dès que vous voulez du ROAS.</p>
+              <input type="text" id="f-id" placeholder="CMP-2026-0142" autocomplete="off" spellcheck="false">
+            </div>
+
+            <div class="opts">
+              <span class="eyebrow">Normalisation</span>
+              <label class="opt"><input type="checkbox" id="o-lower" checked>
+                <span>Tout en minuscules — GA4 distingue <code>LinkedIn</code> de <code>linkedin</code> et crée deux lignes.</span></label>
+              <label class="opt"><input type="checkbox" id="o-accent" checked>
+                <span>Retirer les accents et les caractères spéciaux.</span></label>
+              <label class="opt"><input type="checkbox" id="o-space" checked>
+                <span>Remplacer les espaces par
+                  <select id="o-sep" style="width:auto;display:inline-block;padding:2px 6px;font-size:12px">
+                    <option value="-">un tiret -</option><option value="_">un underscore _</option>
+                  </select>
+                </span></label>
+              <label class="opt"><input type="checkbox" id="o-clean" checked>
+                <span>Nettoyer les <code>utm_*</code> déjà présents dans l'URL de destination.</span></label>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      <!-- OUTPUT + DIAG -->
+      <section>
+        <div class="card">
+          <div class="card-hd"><span class="eyebrow">Anatomie du lien</span></div>
+          <div class="card-bd">
+            <div class="anat" id="anat"><span class="anat-empty">Renseignez la page de destination pour voir la structure se construire.</span></div>
+            <div class="out">
+              <div class="out-url" id="out" aria-live="polite">—</div>
+              <div class="out-actions">
+                <button class="btn" id="copy" disabled>Copier le lien</button>
+                <button class="btn btn--ghost" id="save" disabled>Ajouter à la bibliothèque</button>
+                <span class="count" id="len"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-hd">
+            <span class="eyebrow">Contrôle qualité</span>
+            <span class="eyebrow" id="score"></span>
+          </div>
+          <div class="card-bd">
+            <div class="chan" id="chan">
+              <div>
+                <span class="chan-l">Groupe de canaux prévu</span>
+                <span class="chan-v" id="chan-v">Direct</span>
+              </div>
+            </div>
+            <ul class="checks" id="checks"></ul>
+            <p class="note">Le groupe de canaux est calculé avec les règles par défaut de GA4. Un canal non reconnu n'est pas une erreur en soi, mais il tombera dans <code>Unassigned</code> tant que vous n'aurez pas créé un groupe de canaux personnalisé.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- LIBRARY -->
+    <div class="card">
+      <div class="card-hd">
+        <span class="eyebrow">Bibliothèque de liens · <span id="lib-n">0</span></span>
+        <span style="display:flex;gap:8px">
+          <button class="mini" id="lib-csv">Exporter en CSV</button>
+          <button class="mini" id="lib-clear">Tout supprimer</button>
+        </span>
+      </div>
+      <div class="card-bd">
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr>
+              <th>Campagne</th><th>Source</th><th>Canal</th><th>Contenu</th><th>Canal GA4</th><th>Lien</th><th></th>
+            </tr></thead>
+            <tbody id="lib-body"></tbody>
+          </table>
+        </div>
+        <p class="empty" id="lib-empty">Aucun lien enregistré. Les liens ajoutés ici servent de référence commune à l'équipe — exportez-les pour les partager.</p>
+        <p class="note" id="lib-store"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ MODE LOT ============ -->
+  <div id="p-lot" role="tabpanel" aria-labelledby="tab-lot" hidden>
+    <div class="cols">
+      <section>
+        <div class="card">
+          <div class="card-hd"><span class="eyebrow">Génération en série</span></div>
+          <div class="card-bd">
+            <p class="field-hint" style="margin-top:0">Une campagne, plusieurs canaux et plusieurs variantes. L'outil croise les listes et produit un lien par combinaison.</p>
+
+            <div class="field" style="--c:var(--h-campaign)">
+              <div class="field-lb"><label for="b-campaign">Campagne</label><span class="key">utm_campaign</span></div>
+              <input type="text" id="b-campaign" placeholder="2026-t3-lancement-offre-pro" autocomplete="off" spellcheck="false">
+            </div>
+
+            <div class="field" style="--c:var(--ink)">
+              <div class="field-lb"><label for="b-urls">Pages de destination</label></div>
+              <p class="field-hint">Une URL par ligne.</p>
+              <textarea id="b-urls" rows="3" spellcheck="false" placeholder="https://www.exemple.fr/offre-pro"></textarea>
+            </div>
+
+            <div class="field" style="--c:var(--h-medium)">
+              <div class="field-lb"><label for="b-pairs">Source / canal</label></div>
+              <p class="field-hint">Une paire par ligne, séparée par une barre oblique.</p>
+              <textarea id="b-pairs" rows="5" spellcheck="false" placeholder="linkedin/paid-social
+facebook/paid-social
+newsletter/email
+google/cpc"></textarea>
+            </div>
+
+            <div class="field" style="--c:var(--h-content)">
+              <div class="field-lb"><label for="b-contents">Variantes</label><span class="key">utm_content</span></div>
+              <p class="field-hint">Une variante par ligne. Laissez vide si vous n'en avez pas.</p>
+              <textarea id="b-contents" rows="3" spellcheck="false" placeholder="visuel-a
+visuel-b"></textarea>
+            </div>
+
+            <button class="btn" id="b-run" style="margin-top:4px">Générer les liens</button>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="card">
+          <div class="card-hd">
+            <span class="eyebrow">Résultat · <span id="b-n">0</span> liens</span>
+            <span style="display:flex;gap:8px">
+              <button class="mini" id="b-csv">Exporter en CSV</button>
+              <button class="mini" id="b-lib">Tout ajouter à la bibliothèque</button>
+            </span>
+          </div>
+          <div class="card-bd">
+            <div class="tbl-wrap">
+              <table>
+                <thead><tr><th>Source</th><th>Canal</th><th>Variante</th><th>Canal GA4</th><th>Lien</th><th></th></tr></thead>
+                <tbody id="b-body"></tbody>
+              </table>
+            </div>
+            <p class="empty" id="b-empty">Remplissez les listes puis lancez la génération.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <p class="note" style="margin-top:26px;max-width:80ch">
+    Deux règles qui invalident les données plus souvent que les fautes de frappe : ne taguez jamais un lien interne à votre propre site (cela redémarre une session et vole l'attribution à la vraie source), et ne mettez aucune donnée personnelle dans un paramètre (adresse e-mail, nom, téléphone) — c'est interdit par les conditions de Google et par le RGPD.
+  </p>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+"use strict";
+
+/* ================= constantes GA4 ================= */
+const PAID_RE  = /^(.*cp.*|ppc|retargeting|paid.*)$/;
+const EMAIL_RE = /^.*e[-_ ]?mail.*$/;
+const DISPLAY_M = ["display","banner","expandable","interstitial","cpm"];
+const SOCIAL_M  = ["social","social-network","social-media","sm","social network","social media"];
+const S_SEARCH  = ["google","bing","yahoo","duckduckgo","ecosia","qwant","baidu","yandex","ask","naver","brave","sogou","aol"];
+const S_SOCIAL  = ["facebook","instagram","linkedin","twitter","x","tiktok","pinterest","snapchat","reddit","threads","messenger","whatsapp","quora","tumblr","vk","discord","twitch","meta","fb","ig","msg","an"];
+const S_VIDEO   = ["youtube","vimeo","dailymotion","twitch"];
+const S_SHOP    = ["amazon","ebay","etsy","cdiscount","fnac","rakuten","aliexpress","alibaba","leboncoin","shopify","google shopping"];
+const KNOWN_M   = ["email","cpc","cpm","cpv","cpa","cpp","ppc","paid-social","paid-search","paid_social","paidsocial","social","social-media","social-network","display","banner","interstitial","expandable","affiliate","referral","organic","audio","sms","push","mobile-push","app","link","video","retargeting","paid"];
+
+const PARAMS = [
+  {k:"utm_id",       f:"f-id",       lb:"identifiant", hue:"--h-id"},
+  {k:"utm_source",   f:"f-source",   lb:"source",      hue:"--h-source"},
+  {k:"utm_medium",   f:"f-medium",   lb:"canal",       hue:"--h-medium"},
+  {k:"utm_campaign", f:"f-campaign", lb:"campagne",    hue:"--h-campaign"},
+  {k:"utm_term",     f:"f-term",     lb:"mot-clé",     hue:"--h-term"},
+  {k:"utm_content",  f:"f-content",  lb:"contenu",     hue:"--h-content"}
+];
+
+const PRESET_GROUPS = [
+  {g:"Payant", items:[
+    {n:"Google Ads",              s:"google",              m:"cpc"},
+    {n:"Meta Ads",                s:"facebook",            m:"paid-social"},
+    {n:"Meta · source dynamique", s:"{{site_source_name}}",m:"paid-social"},
+    {n:"Meta · tous placements",  s:"meta",                m:"paid-social"},
+    {n:"LinkedIn sponsorisé",     s:"linkedin",            m:"paid-social"},
+    {n:"Display",                 s:"regie",               m:"display"},
+    {n:"Affiliation",             s:"partenaire",          m:"affiliate"}
+  ]},
+  {g:"Organique & social", items:[
+    {n:"LinkedIn organique",   s:"linkedin",  m:"social"},
+    {n:"Instagram organique",  s:"instagram", m:"social"}
+  ]},
+  {g:"Fiches & annuaires", items:[
+    {n:"Fiche Google · dans le SEO", s:"google",                  m:"organic",  c:"google-business-profile"},
+    {n:"Fiche Google · isolée",      s:"google-business-profile", m:"referral"},
+    {n:"Pages Jaunes",               s:"pagesjaunes",             m:"referral"}
+  ]},
+  {g:"Événementiel", items:[
+    {n:"Eventbrite",      s:"eventbrite", m:"referral"},
+    {n:"Yurplan",         s:"yurplan",    m:"referral"},
+    {n:"QR code / print", s:"affiche",    m:"qr-code"}
+  ]},
+  {g:"E-mail & SMS", items:[
+    {n:"E-mailing", s:"newsletter", m:"email"},
+    {n:"SMS",       s:"sms",        m:"sms"}
+  ]}
+];
+
+const DIRECTORY = ["pagesjaunes","pages-jaunes","yelp","tripadvisor","annuaire","kompass","societe-com"];
+const TICKETING = ["eventbrite","yurplan","weezevent","billetweb","helloasso","shotgun"];
+
+/* ================= utilitaires ================= */
+const $ = id => document.getElementById(id);
+const has = (arr,v) => arr.indexOf(v) !== -1;
+
+const TOKEN_RE = /\{\{[^{}]+\}\}|\{[^{}]+\}/g;
+
+/* Les plateformes publicitaires injectent la valeur au clic : Meta {{site_source_name}},
+   Google Ads {keyword}. On les met de côté pendant la normalisation, sinon les accolades
+   sont remplacées par des tirets et le paramètre ne se résout plus. */
+function slug(str, o){
+  let s = String(str || "").trim();
+  if (!s) return "";
+  const toks = [];
+  s = s.replace(TOKEN_RE, m => { toks.push(m); return "zztok" + (toks.length - 1) + "zz"; });
+  if (o.lower)  s = s.toLowerCase();
+  if (o.accent) s = s.normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  if (o.space)  s = s.replace(/\s+/g, o.sep);
+  if (o.accent) s = s.replace(/[^a-zA-Z0-9._~\-+|/]/g, o.sep).replace(new RegExp("\\"+o.sep+"{2,}","g"), o.sep).replace(new RegExp("^\\"+o.sep+"+|\\"+o.sep+"+$","g"), "");
+  toks.forEach((t, i) => { s = s.replace(new RegExp("zztok" + i + "zz", "gi"), t); });
+  return s;
+}
+
+/* Pour prédire le groupe de canaux, on raisonne sur une valeur représentative
+   de ce que la plateforme renverra réellement au clic. */
+function isDynamic(s){ return /\{\{[^{}]+\}\}|\{[^{}]+\}/.test(String(s || "")); }
+function sampleSource(s){
+  s = String(s || "");
+  if (!isDynamic(s)) return s;
+  if (/site_source_name/i.test(s)) return "fb";
+  return "";
+}
+
+function channelGroup(s, m, c){
+  s = (s||"").toLowerCase(); m = (m||"").toLowerCase(); c = (c||"").toLowerCase();
+  if (!s && !m) return "Direct";
+  if (c.indexOf("cross-network") !== -1) return "Cross-network";
+  const paid = PAID_RE.test(m);
+  const shop = has(S_SHOP, s) || /shop|shopping|store/.test(c);
+  if (paid && shop) return "Paid Shopping";
+  if (paid && has(S_SEARCH, s)) return "Paid Search";
+  if (paid && has(S_SOCIAL, s)) return "Paid Social";
+  if (paid && has(S_VIDEO, s))  return "Paid Video";
+  if (has(DISPLAY_M, m)) return "Display";
+  if (paid) return "Paid Other";
+  if (shop) return "Organic Shopping";
+  if (has(S_SOCIAL, s) || has(SOCIAL_M, m)) return "Organic Social";
+  if (has(S_VIDEO, s) || /video/.test(m)) return "Organic Video";
+  if (has(S_SEARCH, s) || m === "organic") return "Organic Search";
+  if (has(["referral","app","link"], m)) return "Referral";
+  if (EMAIL_RE.test(s) || EMAIL_RE.test(m)) return "Email";
+  if (m === "affiliate") return "Affiliates";
+  if (m === "audio") return "Audio";
+  if (s === "sms" || m === "sms") return "SMS";
+  if (/push$/.test(m) || /mobile|notification/.test(m) || s === "firebase") return "Mobile Push Notifications";
+  return "Unassigned";
+}
+
+function opts(){
+  return {
+    lower:  $("o-lower").checked,
+    accent: $("o-accent").checked,
+    space:  $("o-space").checked,
+    sep:    $("o-sep").value,
+    clean:  $("o-clean").checked
+  };
+}
+
+function compose(base, vals, o){
+  const out = {ok:false, url:"", origin:"", path:"", hadUtm:false, badUrl:false, hash:""};
+  let raw = String(base||"").trim();
+  if (!raw) return out;
+  if (!/^https?:\/\//i.test(raw)) raw = "https://" + raw;
+  let u;
+  try { u = new URL(raw); } catch(e){ out.badUrl = true; return out; }
+  if (!u.hostname || u.hostname.indexOf(".") === -1) { out.badUrl = true; return out; }
+
+  const keys = [];
+  u.searchParams.forEach((_,k) => { if (/^utm_/i.test(k)) keys.push(k); });
+  out.hadUtm = keys.length > 0;
+  if (o.clean) keys.forEach(k => u.searchParams.delete(k));
+
+  PARAMS.forEach(p => { if (vals[p.k]) u.searchParams.set(p.k, vals[p.k]); });
+
+  out.hash = u.hash;
+  out.origin = u.origin;
+  out.path = u.pathname + (u.hash ? "" : "");
+  out.url = u.toString();
+  out.ok = true;
+  return out;
+}
+
+/* ================= diagnostics ================= */
+function audit(res, vals, rawInputs){
+  const L = [];
+  const add = (lv, t, fix) => L.push({lv, t, fix});
+
+  if (res.badUrl) add("err","La page de destination n'est pas une URL valide.","Attendu : un domaine complet, par exemple https://www.exemple.fr/offre.");
+  else if (!res.ok) add("err","Page de destination manquante.","Sans elle, il n'y a pas de lien à générer.");
+
+  if (!vals.utm_source) add("err","Source absente.","Sans utm_source, GA4 classe la visite en Direct : le clic est perdu pour l'analyse.");
+  if (!vals.utm_medium) add("err","Canal absent.","Avec une source mais sans canal, la visite tombe en Unassigned.");
+  if (!vals.utm_campaign) add("warn","Campagne absente.","Vous saurez d'où vient le trafic, pas à quelle opération il appartient.");
+
+  PARAMS.forEach(p => {
+    const raw = (rawInputs[p.k]||"").trim();
+    if (raw && /[A-Z]/.test(raw) && !opts().lower)
+      add("warn","Majuscules dans "+p.k+".","GA4 est sensible à la casse : le même canal apparaîtra sur deux lignes distinctes.");
+    if (raw && /\s/.test(raw) && !opts().space)
+      add("warn","Espaces dans "+p.k+".","Ils seront encodés en %20 et rendront les rapports illisibles.");
+  });
+
+  const m = (vals.utm_medium||"").toLowerCase();
+  const s = (vals.utm_source||"").toLowerCase();
+
+  if (m && !has(KNOWN_M, m))
+    add("warn","Le canal « "+m+" » n'est pas reconnu par GA4.","Il tombera dans Unassigned. Choisissez un canal standard, ou créez un groupe de canaux personnalisé et gardez cette valeur volontairement.");
+  if (/newsletter|mailing|emailing/.test(m))
+    add("warn","« "+m+" » n'est pas identifié comme e-mail par GA4.","Mettez utm_medium=email et déplacez « newsletter » dans la source ou la campagne.");
+  if (s && m && s === m)
+    add("warn","Source et canal sont identiques.","La source nomme la plateforme, le canal nomme le type de levier. Exemple : linkedin / paid-social.");
+  if (vals.utm_term && !PAID_RE.test(m) && m !== "paid-search")
+    add("info","Mot-clé renseigné hors levier payant.","utm_term sert au search acheté. Pour distinguer des créas, utilisez utm_content.");
+  if (s === "google" && PAID_RE.test(m))
+    add("info","Google Ads : préférez le marquage automatique.","Le gclid remonte les coûts, les enchères et les mots-clés. Un UTM manuel sur Google Ads écrase souvent ces données.");
+  if (isDynamic(vals.utm_source) || isDynamic(vals.utm_content))
+    add("info","Paramètre dynamique conservé tel quel.","La plateforme remplace la valeur au clic — Meta renvoie fb, ig, msg ou an pour {{site_source_name}}. La normalisation ne touche pas aux accolades. Vérifiez que le paramètre est bien accepté dans l'interface Ads avant diffusion.");
+
+  if (s === "google" && m === "organic")
+    add("info","Ce lien reste comptabilisé en Organic Search.","C'est le bon choix pour une fiche d'établissement si vous ne voulez pas amputer votre historique SEO : la campagne suffit à isoler la fiche dans les rapports. Pour sortir le local du SEO, utilisez plutôt source=google-business-profile et medium=referral.");
+  if (s === "google-business-profile" || /business.?profile|gbp|fiche.?google/.test(s))
+    add("info","Trafic de la fiche isolé hors du SEO.","Vous mesurez proprement le local, mais ce trafic ne remonte plus dans Organic Search : prévenez ceux qui suivent la performance SEO, sinon la baisse sera lue comme une perte de visibilité.");
+  if ((s === "google" || /google.?business/.test(s)) && !vals.utm_campaign)
+    add("warn","Fiche Google sans nom de campagne.","Sans utm_campaign, ce trafic se noie dans google / organic et devient indistinguable du référencement naturel.");
+
+  if (has(DIRECTORY, s) && m === "referral")
+    add("info","Annuaire classé en Referral.","Referral mélange les liens gratuits et les présences payantes. Si vous payez cet annuaire, utilisez un canal dédié (paid-listing) et créez un groupe de canaux personnalisé, sinon ce budget disparaît de votre analyse d'acquisition payante.");
+
+  if (has(TICKETING, s))
+    add("info","Plateforme de billetterie : vérifiez le sens du lien.","Ce marquage n'est utile que sur les liens qui ramènent de la plateforme vers votre site. Les liens qui envoient vos visiteurs vers la billetterie sortent de votre périmètre de mesure : il faut un suivi inter-domaines, ou les statistiques de la plateforme, pour voir la conversion.");
+
+  if (vals.utm_campaign && !vals.utm_id)
+    add("info","Pas d'identifiant de campagne.","Renseignez utm_id si vous importez vos coûts dans GA4 : c'est la clé de rapprochement pour calculer un ROAS.");
+
+  const joined = Object.values(vals).join(" ").toLowerCase();
+  if (/@|%40/.test(joined) || /\b(0[1-9]\d{8})\b/.test(joined))
+    add("err","Une donnée personnelle semble présente dans un paramètre.","Adresses, téléphones et noms sont interdits dans les URL suivies (conditions Google et RGPD). Utilisez un identifiant anonyme.");
+
+  if (res.hadUtm)
+    add(opts().clean ? "info" : "warn",
+        opts().clean ? "Des utm_ déjà présents dans l'URL ont été remplacés." : "L'URL de destination contient déjà des utm_.",
+        opts().clean ? "C'est le comportement attendu : un seul jeu de paramètres par lien." : "Activez le nettoyage pour éviter des paramètres en double.");
+
+  if (res.hash)
+    add("info","L'URL contient une ancre "+res.hash+".","Les paramètres sont placés avant l'ancre, comme l'exige GA4. Vérifiez que la page la conserve à l'arrivée.");
+
+  if (res.url.length > 1500)
+    add("warn","Lien très long ("+res.url.length+" caractères).","Certains clients mail et réseaux sociaux le tronquent. Raccourcissez les valeurs ou utilisez un raccourcisseur qui conserve les paramètres.");
+
+  if (!L.some(x => x.lv === "err" || x.lv === "warn") && res.ok)
+    add("ok","Lien conforme.","Source, canal et campagne sont renseignés et normalisés.");
+
+  return L;
+}
+
+/* ================= rendu · un lien ================= */
+const LV = {err:"BLOQUANT", warn:"À VÉRIFIER", info:"CONSEIL", ok:"OK"};
+let current = null;
+
+function readVals(){
+  const o = opts(), raw = {}, vals = {};
+  PARAMS.forEach(p => {
+    raw[p.k] = $(p.f).value;
+    vals[p.k] = slug(raw[p.k], o);
+  });
+  return {raw, vals, o};
+}
+
+function render(){
+  const {raw, vals, o} = readVals();
+  const res = compose($("f-url").value, vals, o);
+  current = res.ok ? {res, vals} : null;
+
+  /* anatomie */
+  const anat = $("anat");
+  anat.textContent = "";
+  if (!res.ok){
+    const e = document.createElement("span");
+    e.className = "anat-empty";
+    e.textContent = res.badUrl ? "URL de destination non valide." : "Renseignez la page de destination pour voir la structure se construire.";
+    anat.appendChild(e);
+  } else {
+    const seg = (k, v, hue, base) => {
+      const d = document.createElement("div");
+      d.className = "seg" + (base ? " seg--base" : "");
+      if (hue) d.style.setProperty("--c", "var("+hue+")");
+      const a = document.createElement("span"); a.className="k"; a.textContent=k;
+      const b = document.createElement("span"); b.className="v"; b.textContent=v;
+      d.appendChild(a); d.appendChild(b); return d;
+    };
+    const glue = t => { const g=document.createElement("span"); g.className="glue"; g.textContent=t; return g; };
+    anat.appendChild(seg("page", res.origin + res.path, null, true));
+    let first = true;
+    PARAMS.forEach(p => {
+      if (!vals[p.k]) return;
+      anat.appendChild(glue(first ? "?" : "&")); first = false;
+      anat.appendChild(seg(p.k + " · " + p.lb, vals[p.k], p.hue));
+    });
+  }
+
+  /* url */
+  $("out").textContent = res.ok ? res.url : "—";
+  $("len").textContent = res.ok ? res.url.length + " caractères" : "";
+  $("copy").disabled = !res.ok;
+  $("save").disabled = !res.ok || !vals.utm_source || !vals.utm_medium;
+
+  /* canal */
+  const dyn = isDynamic(vals.utm_source);
+  const cg = channelGroup(sampleSource(vals.utm_source), vals.utm_medium, vals.utm_campaign);
+  $("chan-v").textContent = cg + (dyn ? " · estimé" : "");
+  $("chan").dataset.unassigned = (cg === "Unassigned") ? "1" : "0";
+
+  /* checks */
+  const list = audit(res, vals, raw);
+  const ul = $("checks"); ul.textContent = "";
+  list.forEach(c => {
+    const li = document.createElement("li"); li.className = "lv-" + c.lv;
+    const ic = document.createElement("span"); ic.className="ic"; ic.textContent = LV[c.lv];
+    const bd = document.createElement("span");
+    const b = document.createElement("b"); b.textContent = c.t;
+    const f = document.createElement("span"); f.className="fix"; f.textContent = c.fix;
+    bd.appendChild(b); bd.appendChild(f);
+    li.appendChild(ic); li.appendChild(bd); ul.appendChild(li);
+  });
+  const nErr = list.filter(c=>c.lv==="err").length, nW = list.filter(c=>c.lv==="warn").length;
+  $("score").textContent = nErr ? nErr+" bloquant"+(nErr>1?"s":"") : (nW ? nW+" point"+(nW>1?"s":"")+" à vérifier" : "conforme");
+}
+
+/* ================= stockage ================= */
+let lib = [], stored = false;
+
+async function loadLib(){
+  try {
+    const r = await window.storage.get("utm:library");
+    if (r && r.value){ lib = JSON.parse(r.value); }
+    stored = true;
+  } catch(e){ stored = false; }
+  $("lib-store").textContent = stored
+    ? "Bibliothèque conservée d'une session à l'autre sur cet appareil."
+    : "Bibliothèque limitée à la session en cours. Exportez le CSV pour la conserver.";
+  renderLib();
+}
+async function saveLib(){
+  if (!stored) return;
+  try { await window.storage.set("utm:library", JSON.stringify(lib.slice(0,300))); } catch(e){}
+}
+
+function renderLib(){
+  const tb = $("lib-body"); tb.textContent = "";
+  $("lib-n").textContent = lib.length;
+  $("lib-empty").hidden = lib.length > 0;
+  lib.forEach((it, i) => {
+    const tr = document.createElement("tr");
+    const cells = [
+      ["nw", it.campaign || "—"], ["nw", it.source], ["nw", it.medium],
+      ["nw", it.content || "—"], ["nw", it.channel], ["u", it.url]
+    ];
+    cells.forEach(([cls, txt]) => { const td=document.createElement("td"); td.className=cls; td.textContent=txt; tr.appendChild(td); });
+    const td = document.createElement("td");
+    const b1 = document.createElement("button"); b1.className="mini"; b1.textContent="Copier";
+    b1.onclick = () => copy(it.url);
+    const b2 = document.createElement("button"); b2.className="mini"; b2.textContent="Retirer"; b2.style.marginLeft="6px";
+    b2.onclick = () => { lib.splice(i,1); saveLib(); renderLib(); };
+    td.appendChild(b1); td.appendChild(b2); tr.appendChild(td);
+    tb.appendChild(tr);
+  });
+}
+
+function addToLib(row){
+  if (lib.some(x => x.url === row.url)) return false;
+  lib.unshift(row); return true;
+}
+
+/* ================= presse-papier / csv / toast ================= */
+let tTimer;
+function toast(msg){
+  const t = $("toast"); t.textContent = msg; t.dataset.on = "1";
+  clearTimeout(tTimer); tTimer = setTimeout(() => t.dataset.on = "0", 1900);
+}
+function copy(text){
+  const done = () => toast("Lien copié");
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done, () => fallback(text, done));
+  } else fallback(text, done);
+}
+function fallback(text, done){
+  const ta = document.createElement("textarea");
+  ta.value = text; ta.style.position="fixed"; ta.style.opacity="0";
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand("copy"); done(); } catch(e){ toast("Copie impossible — sélectionnez le lien"); }
+  document.body.removeChild(ta);
+}
+function csv(rows, name){
+  const esc = v => '"' + String(v==null?"":v).replace(/"/g,'""') + '"';
+  const body = rows.map(r => r.map(esc).join(";")).join("\r\n");
+  const blob = new Blob(["\uFEFF" + body], {type:"text/csv;charset=utf-8"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 400);
+}
+const today = () => new Date().toISOString().slice(0,10);
+
+/* ================= mode lot ================= */
+let batch = [];
+function runBatch(){
+  const o = opts();
+  const urls = $("b-urls").value.split("\n").map(x=>x.trim()).filter(Boolean);
+  const pairs = $("b-pairs").value.split("\n").map(x=>x.trim()).filter(Boolean);
+  const conts = $("b-contents").value.split("\n").map(x=>x.trim()).filter(Boolean);
+  const camp = slug($("b-campaign").value, o);
+  batch = [];
+  urls.forEach(u => {
+    pairs.forEach(p => {
+      const bits = p.split(/[\/|;,]/);
+      const s = slug(bits[0]||"", o), m = slug(bits[1]||"", o);
+      (conts.length ? conts : [""]).forEach(c => {
+        const ct = slug(c, o);
+        const vals = {utm_id:"", utm_source:s, utm_medium:m, utm_campaign:camp, utm_term:"", utm_content:ct};
+        const res = compose(u, vals, o);
+        if (!res.ok) return;
+        batch.push({campaign:camp, source:s, medium:m, content:ct, channel:channelGroup(s,m,camp), url:res.url});
+      });
+    });
+  });
+  const tb = $("b-body"); tb.textContent = "";
+  $("b-n").textContent = batch.length;
+  $("b-empty").hidden = batch.length > 0;
+  if (!batch.length){ $("b-empty").textContent = "Rien à générer : vérifiez les URL et les paires source/canal."; return; }
+  batch.forEach(it => {
+    const tr = document.createElement("tr");
+    [["nw",it.source],["nw",it.medium],["nw",it.content||"—"],["nw",it.channel],["u",it.url]].forEach(([c,t]) => {
+      const td=document.createElement("td"); td.className=c; td.textContent=t; tr.appendChild(td);
+    });
+    const td=document.createElement("td");
+    const b=document.createElement("button"); b.className="mini"; b.textContent="Copier";
+    b.onclick=()=>copy(it.url); td.appendChild(b); tr.appendChild(td); tb.appendChild(tr);
+  });
+}
+
+/* ================= événements ================= */
+["f-url","f-source","f-medium","f-campaign","f-term","f-content","f-id"].forEach(id => {
+  $(id).addEventListener("input", render);
+});
+["o-lower","o-accent","o-space","o-clean"].forEach(id => $(id).addEventListener("change", render));
+$("o-sep").addEventListener("change", render);
+
+$("reset").onclick = () => {
+  ["f-url","f-source","f-medium","f-campaign","f-term","f-content","f-id"].forEach(id => $(id).value = "");
+  render(); $("f-url").focus();
+};
+
+PRESET_GROUPS.forEach(grp => {
+  const row = document.createElement("div");
+  row.className = "pgrp";
+  const lb = document.createElement("span");
+  lb.className = "pgrp-l"; lb.textContent = grp.g;
+  row.appendChild(lb);
+  grp.items.forEach(p => {
+    const b = document.createElement("button");
+    b.className = "chip"; b.type = "button"; b.textContent = p.n;
+    b.onclick = () => {
+      $("f-source").value = p.s;
+      $("f-medium").value = p.m;
+      if (p.c && !$("f-campaign").value.trim()) $("f-campaign").value = p.c;
+      render(); $("f-campaign").focus();
+    };
+    row.appendChild(b);
+  });
+  $("presets").appendChild(row);
+});
+
+$("copy").onclick = () => { if (current) copy(current.res.url); };
+$("save").onclick = () => {
+  if (!current) return;
+  const v = current.vals;
+  const added = addToLib({
+    campaign:v.utm_campaign, source:v.utm_source, medium:v.utm_medium, content:v.utm_content,
+    channel:channelGroup(v.utm_source, v.utm_medium, v.utm_campaign), url:current.res.url, date:today()
+  });
+  saveLib(); renderLib();
+  toast(added ? "Ajouté à la bibliothèque" : "Ce lien y est déjà");
+};
+
+$("lib-csv").onclick = () => {
+  if (!lib.length) return toast("Bibliothèque vide");
+  csv([["date","campagne","source","canal","contenu","canal_ga4","url"]]
+      .concat(lib.map(i => [i.date||"", i.campaign, i.source, i.medium, i.content, i.channel, i.url])),
+      "liens-utm-" + today() + ".csv");
+};
+$("lib-clear").onclick = () => {
+  if (!lib.length) return;
+  if (!confirm("Supprimer les " + lib.length + " liens de la bibliothèque ?")) return;
+  lib = []; saveLib(); renderLib(); toast("Bibliothèque vidée");
+};
+
+$("b-run").onclick = runBatch;
+$("b-csv").onclick = () => {
+  if (!batch.length) return toast("Générez d'abord les liens");
+  csv([["campagne","source","canal","variante","canal_ga4","url"]]
+      .concat(batch.map(i => [i.campaign, i.source, i.medium, i.content, i.channel, i.url])),
+      "liens-utm-lot-" + today() + ".csv");
+};
+$("b-lib").onclick = () => {
+  if (!batch.length) return toast("Générez d'abord les liens");
+  let n = 0;
+  batch.forEach(i => { if (addToLib(Object.assign({date:today()}, i))) n++; });
+  saveLib(); renderLib();
+  toast(n + " lien" + (n>1?"s":"") + " ajouté" + (n>1?"s":"") + " à la bibliothèque");
+};
+
+const tabs = [["tab-one","p-one"],["tab-lot","p-lot"]];
+tabs.forEach(([t,p]) => {
+  $(t).onclick = () => {
+    tabs.forEach(([t2,p2]) => {
+      const on = t2 === t;
+      $(t2).setAttribute("aria-selected", on ? "true" : "false");
+      $(p2).hidden = !on;
+    });
+  };
+});
+
+render();
+loadLib();
+})();
+</script>
+</body>
+</html>
